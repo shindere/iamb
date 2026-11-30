@@ -2,12 +2,17 @@
 use std::borrow::Cow;
 use std::ffi::{OsStr, OsString};
 use std::fs;
+use std::io::stdout;
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 
 use edit::edit_with_builder as external_edit;
 use edit::Builder;
 use matrix_sdk::EncryptionState;
+use modalkit::crossterm::{
+    self,
+    event::{DisableBracketedPaste, EnableBracketedPaste},
+};
 use modalkit::editing::store::RegisterError;
 use ratatui::style::{Color, Style};
 use std::process::Command;
@@ -548,10 +553,13 @@ impl ChatState {
                 let msg = if let SendAction::SubmitFromEditor = act {
                     let suffix =
                         store.application.settings.tunables.external_edit_file_suffix.as_str();
-                    let edited_msg =
-                        external_edit(msg.trim_end().to_string(), Builder::new().suffix(suffix))?
-                            .trim_end()
-                            .to_string();
+                    // The editor did not ask for bracketed paste, and would
+                    // insert the markers around pasted text as typed input.
+                    let _ = crossterm::execute!(stdout(), DisableBracketedPaste);
+                    let edited =
+                        external_edit(msg.trim_end().to_string(), Builder::new().suffix(suffix));
+                    let _ = crossterm::execute!(stdout(), EnableBracketedPaste);
+                    let edited_msg = edited?.trim_end().to_string();
                     if edited_msg.is_empty() {
                         return Ok(None);
                     }
