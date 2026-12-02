@@ -25,7 +25,7 @@ use matrix_sdk::{
     room::Room as MatrixRoom,
     ruma::{
         events::reaction::ReactionEventContent,
-        events::relation::{Annotation, Replacement},
+        events::relation::{Annotation, Replacement, Thread},
         events::room::message::{
             AddMentions,
             ForwardThread,
@@ -585,7 +585,13 @@ impl ChatState {
                     } else if let Some(m) = info.get_thread_last(thread_root) {
                         msg = msg.make_for_thread(m, ReplyWithinThread::No, AddMentions::No);
                     } else {
-                        // Internal state is wonky?
+                        // The latest message in the thread is not an original
+                        // message event (for example, it has been redacted).
+                        // Still send the message in the thread, with the reply
+                        // fallback pointing to that latest event.
+                        let latest = info.get_thread_last_event_id(thread_root);
+                        msg.relates_to =
+                            Some(Relation::Thread(Thread::plain(thread_root.clone(), latest)));
                     }
                 } else if let Some(m) = self.get_reply_to(info) {
                     msg = msg.make_reply_to(m, ForwardThread::Yes, AddMentions::No);

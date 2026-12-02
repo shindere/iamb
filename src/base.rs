@@ -992,6 +992,16 @@ impl RoomInfo {
         }
     }
 
+    /// Get the event ID of the latest message in a thread, whatever its kind
+    /// (redacted, encrypted...), or the thread root's if the thread is empty.
+    pub fn get_thread_last_event_id(&self, thread_root: &OwnedEventId) -> OwnedEventId {
+        self.threads
+            .get(thread_root)
+            .and_then(|t| t.last_key_value())
+            .map(|(_, msg)| msg.event.event_id().to_owned())
+            .unwrap_or_else(|| thread_root.clone())
+    }
+
     /// Get the reactions and their counts for a message.
     pub fn get_reactions(&self, event_id: &EventId) -> Vec<(&str, usize)> {
         if let Some(reacts) = self.reactions.get(event_id) {
